@@ -1,47 +1,47 @@
-本仓库 `Antigravity_Codex_ClaudeCode_DeepSeekHarness` 面向科学计算、计算机辅助工程（CAE）、计算流体力学（CFD）、有限元分析（FEA）、偏微分方程（PDE）数值求解器、高性能计算（HPC）及高可靠系统软件工程，为 **Google Antigravity**（`agy`）、**OpenAI Codex**（`codex`）、**Claude Code**（`claude`）与 **DeepSeek Harness**（`dsh`）提供统一维护的工程规则、单入口生命周期钩子、跨客户端协作驱动、静态校验脚本与多机云盘只读导出模块。
+本仓库 `Antigravity_Codex_ClaudeCode_DeepSeekHarness` 面向科学计算、计算机辅助工程（CAE）、计算流体力学（CFD）、有限元分析（FEA）、偏微分方程（PDE）数值求解器、高性能计算（HPC）及高可靠系统软件研发，统一适配 **Google Antigravity**（`agy`）、**OpenAI Codex**（`codex`）、**Claude Code**（`claude`）与 **DeepSeek Harness**（`dsh`）。
 
-核心实现仅依赖 Python 3.11+ 标准库，支持 Windows、WSL2 与 Linux（可选调用本机 Lean 4 编译器执行零 Mathlib 内核校验）。**安装任一客户端即可独立推进日常课题研发**；同时配置多个客户端时，可按需调用异源模型开展独立审查或协作。
+全部运行期脚本基于单一基线 **Python 3.14+ 纯标准库**（直接复用内置 `compression.zstd`、`sqlite3` 与 `tomllib`，零第三方 pip 依赖），支持 Windows、WSL 2 与 Linux；科研域公理核验配套固定版本 **Lean 4.36.0** 内置 `Init` 内核重放。**安装任一客户端即可独立主持日常课题研发**；同时配置多个客户端时，可按需通过零上下文选型卡调用异源模型开展独立审查或协作。
 
-> **维护约定**：本 Wiki 提供跨客户端操作速查、五层模块导览与常见问题索引，不硬编码插件版本号或特定时期的模型名称。当前角色与能力基线见仓库 [`fleet_profile.json`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/skills/cae-harness/fleet_profile.json)（本机私有覆盖存放于不进 Git 的同级 `fleet_profile.local.json`），版本变更记录见 [Releases](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/releases) 与 [`CHANGELOG.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CHANGELOG.md)。
+> **维护约定**：本 Wiki 提供跨客户端操作速查、单仓双域导览与常见问题索引，细则以 `main` 分支基准文档为准，不重复记录历史版本号与静态日期。当前角色与模型基线见仓库 [`fleet_profile.json`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/skills/cae-interop/fleet_profile.json)（本机私有覆盖存放于不进 Git 的同级 `fleet_profile.local.json`），版本演进见 [Releases](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/releases) 与 [`CHANGELOG.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CHANGELOG.md)。
 
-![多客户端日常研发总览](https://raw.githubusercontent.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/main/docs/assets/user-panorama-overview.svg)
+![单仓双域架构与四端分发拓扑](https://raw.githubusercontent.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/main/docs/assets/runtime-architecture-panorama.svg)
 
-## 核心功能与五层单向结构（`L4 -> L3 -> L2 -> L1 -> L0`）
+## 单仓双域架构与六项核心能力
 
-全仓 Python 模块自顶向下按 `L4 -> L3 -> L2 -> L1 -> L0` 建立单向无环依赖（由 AST 静态测试校验导入方向），同步至用户主目录后提供六项能力：
+仓库划分为**运行域**（`runtime/l0_core`、`l1_continuity`、`history`、`l2_interop`、`l3_meta` 与 `install.py`）与**科研域**（`runtime/axioms`、`template/skills/cae-axioms` 与 `template/skills/cae-writing`），由 AST 导入边界测试与总控核验器（`install.py --verify-charter`）强制检验单向依赖：
 
-1. **受管围栏工程规则（`R0–R11`）**：按客户端能力自动裁剪，通过 `<!-- user-guard:managed:start/end -->` 围栏合并，完整保留用户自定义前置与后置规则。
-2. **单入口生命周期钩子与文件沙箱（L2 / L0）**：Antigravity（4 事件）、Codex（5 事件）与 Claude Code（5 事件）共用单入口 `uguard_hook.py`，承担读写禁区与高危命令拦截（`guards`）、≤ 8,000 字符三源压缩上下文恢复（`memory`）及云盘增量导出（`mirror`）；DeepSeek Harness 依托内置 `native_file_sandbox` 与离线静态校验脚本运行。
-3. **内置只读审查代理与按端去重协作卡片（L3）**：由 `template/_shared/agents_spec.json` 统一生成三张 `readonly-*` 只读代理与指向其余三端的 `peer-*` 协作卡片（自动剔除同端自调冗余卡片）。
-4. **跨客户端协作调度器（`peer_agent.py`，L3）**：直接复用本机已登录账号（不伪造临时 HOME 目录，调用 Claude 不附加 `--bare`），支持动态口语模型简称解析、`--preset <review|clean|work|interactive>` 四档预设、`UGUARD_PEER_DEPTH=1` 单层调用深度限制与 `.agents/subagent_receipts/` 原子 JSON 回执。
-5. **通用静态校验与多机云盘只读导出（L1 / L4）**：跨四端与 CI 通用的 `coverage_gate.py`（算例矩阵、批次血缘与非空白图校验）、`release_gate.py`（发版前版本一致性与远端跨平台 CI 校验）、`cae_harness.py check-grounding`（文档事实排版与 `.tex` 论文改稿科学数值及定理量词守恒校验），以及 `discover-models` 模型探测与 `sync-mirror` 云盘会话摘要导出。
-6. **按需专项技能（L1 / L4，零常驻钩子）**：`cae-writing`（三阶段物理隔离写作流程与学术/软件技术文档双侧语体基准）、`cae-axioms`（冻结保护的带类型相继式核验、有限模型求值、双档状态机与可选纯核 Lean 4 编译）以及仅留本配置仓库使用的 `fleet-evolve`。
+1. **受管区段工程规则（`R0–R11`）**：由单一非 Markdown 源模板 `template/rules/global_rules.tmpl` 按 `4 客户端 × 2 平台 × 2 模式` 条件渲染，通过 `<!-- user-guard:managed:start/end -->` 受管区段合并，完整保留用户自定义规则。
+2. **轻量会话连续性钩子（`runtime/l1_continuity`）**：移除 `PreToolUse` 工具拦截与自然语言猜题正则，权限边界回归各客户端原生沙箱；Antigravity（3 事件）、Codex（4 事件）与 Claude Code（4 事件）共用单入口 `uguard_hook.py`，提供单遍增量游标原话记录、压缩静默恢复、确定性未完成回复与 Antigravity 漏发 `ask_question` 卡片单次续接，以及进程隔离的历史归档触发。
+3. **独立私人历史归档与只读增量盘点（`cae-history`）**：基于 Python 3.14 内置 `compression.zstd` 与本地 `sqlite3` FTS5 全文索引，将脱敏后的可读 Markdown 增量归档至个人云盘（支持虚拟挂载盘安全覆写与离线只读 `offline_reason` 诊断），并提供严格只读时间窗口检索子命令 `since` 与双平台定时补扫。
+4. **零上下文跨端选型卡与协作调度（`cae-interop`）**：用户未点名其他客户端时默认使用当前客户端原生能力；需要跨端时运行 `peer_agent.py --card` 生成离线 HTML 选型卡（标准输出小于 `200` 字节），按模型 `supported_efforts` 动态联动推理挡位，以纯只读 SQLite 临时副本识别 CC Switch 卡片，并向 `.agents/subagent_receipts/` 写入流式日志、完整答复与结构化回执。
+5. **受控术语公理核验与学术技术写作（`cae-axioms`、`cae-writing`）**：`cae-axioms` 采用五级语法词类与全显式多态结构清除上位算术载体污染，维护 `L0–L2E` 分层逻辑案例库，提供文稿前提核对（`audit-doc`）、课题四节活档案核验（`audit-anchors`）及固定版本 Lean 4.36.0 内核重放；`cae-writing` 提供审写分离流程与学术、工程双侧书面语基准。
+6. **单向装配分发、双侧联动与总控核验（`runtime/l3_meta`、`install.py`）**：动态生成按端去重的子代理卡片，Windows 下安装、卸载与 `--audit-upgrade` 默认联动可达的 WSL 对侧（支持 `--local-only`），并提供只读版本配置核查（`--full-scan`）与八项总控核验（`--verify-charter`）。
 
-## 四步安装与对齐核验
+## 四步安装与双侧对齐核验
 
-安装至少一个官方客户端并完成登录或 API Key 配置后，在克隆的本仓库根目录运行（Windows 使用 `python -B -X utf8`，WSL2 与 Linux 使用 `python3 -B -X utf8`）：
+先通过 `uv python install 3.14` 准备独立用户态 Python 3.14（不影响系统或 Conda 环境），在克隆的仓库根目录执行（WSL 与 Linux 将 `.\install.ps1` 换为 `./install.sh`）：
 
 ```powershell
-python -B -X utf8 install.py --probe-apps        # 1. 只读探测本机客户端、配置路径与双环境状态
-python -B -X utf8 install.py --dry-run --yes     # 2. 只读预览拟写入文件与保留项（零磁盘修改）
-python -B -X utf8 install.py                     # 3. 同步至本机客户端用户目录
-python -B -X utf8 install.py --audit-upgrade     # 4. 核查配置对齐状态、能力基线与 ABI 兼容性
+.\install.ps1 --probe-apps            # 1. 只读探测四客户端、CC Switch 与 Zotero MCP
+.\install.ps1 --app all --dry-run --yes  # 2. 只读预演拟写入、迁移与清理清单
+.\install.ps1 --app all --yes         # 3. 同步至用户主目录（Windows 默认自动联动可达 WSL）
+.\install.ps1 --audit-upgrade         # 4. 零写入核查 Windows 与 WSL 双侧受管文件一致性
 ```
 
-安装脚本仅更新用户主目录下的客户端配置路径，**无需向日常业务课题仓库复制任何模板文件**。同时在 Windows 与 WSL2 中开展研发时，需在两侧分别同步；Codex 首次配置钩子后，在交互终端执行一次 `/hooks` 确认信任哈希。
+安装脚本仅更新用户主目录下的客户端配置路径，**不向日常业务课题仓库复制模板文件**。仅安装运行域（跳过 `cae-writing` 与 `cae-axioms`）可附加 `--runtime-only`；仅操作本侧可附加 `--local-only`。
 
 ## Wiki 速查导航
 
 | 页面 | 内容范围 |
 | --- | --- |
-| [安装同步与接口配置](安装同步与接口配置) | 四客户端分发目录、受管围栏与 `fleet_profile.local.json` 保留、双轨审计输出、`ccswitch_admin.py` 供应商卡片切换、多机云盘同步隔离及 `install.py --uninstall` 精确卸载 |
-| [日常课题工作流速查](日常课题工作流速查) | 四客户端内置斜杠命令与技能激活对照表、课题三行基准声明（`.cae/project_anchors.md`）、`peer_agent.py` 四档预设、`coverage_gate.py` 与 `check-grounding` 用法及汇报证据分级 |
-| [架构机制与常见问题](架构机制与常见问题) | `L4 -> L3 -> L2 -> L1 -> L0` 五层单向依赖、四级公开文档结构、单入口 `uguard_hook.py` 事件机制、`cae-axioms` 形式化核验状态机与常见问题排查 |
+| [安装同步与接口配置](安装同步与接口配置) | Python 3.14 前提、四客户端分发目录与保护约定、Windows 至 WSL 双侧联动、CC Switch 只读诊断与 `--full-scan`、`cae-history` 云盘隔离与定时补扫、精确卸载 `--uninstall` |
+| [日常课题工作流速查](日常课题工作流速查) | 课题四节活档案 `.cae/project_anchors.md`、四客户端命令与四项技能激活对照、`peer_agent.py --card` 选型卡与四档预设、`cae_history.py since` 按需重整、`cae-writing` 与 `cae-axioms` 用法及验收证据分级 |
+| [架构机制与常见问题](架构机制与常见问题) | 单仓双域单向依赖、`CHARTER.md` 八项总控核验、轻量连续性钩子机制、显式多态公理与 Lean 4.36.0 内核重放、封版 `L0–L2E` 审校规程及常见问题排查 |
 
 ## 仓库单源文档索引（`main` 分支）
 
-- **T0 仓库首页**：[`README.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/README.md)
-- **T1 使用指南**：[`docs/workflow-guide.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/workflow-guide.md)（含四客户端命令矩阵与二维可压缩 Euler 有限体积求解器完整示例）
-- **T2 架构与运维**：[`docs/architecture-and-hooks.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/architecture-and-hooks.md) · [`template/user-guard/README.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/README.md)
-- **T3 规则与技能**：[`AGENTS.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/AGENTS.md) · [`cae-harness/SKILL.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/skills/cae-harness/SKILL.md) · [`cae-writing/SKILL.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/skills/cae-writing/SKILL.md) · [`cae-axioms/SKILL.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/skills/cae-axioms/SKILL.md) · [`fleet-evolve/SKILL.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/user-guard/skills/fleet-evolve/SKILL.md) · [`CHANGELOG.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CHANGELOG.md)
+- **项目首页与总纲**：[`README.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/README.md) · [`CHARTER.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CHARTER.md) · [`AGENTS.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/AGENTS.md)
+- **使用与专题指南**：[`docs/workflow-guide.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/workflow-guide.md) · [`docs/private-history.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/private-history.md) · [`docs/architecture-and-hooks.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/architecture-and-hooks.md) · [`docs/research-ip-checklist.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/research-ip-checklist.md)
+- **四项现役受管技能**：[`cae-interop`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/skills/cae-interop/SKILL.md) · [`cae-history`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/skills/cae-history/SKILL.md) · [`cae-writing`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/skills/cae-writing/SKILL.md) · [`cae-axioms`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/template/skills/cae-axioms/SKILL.md)
+- **交互式全貌与变更日志**：[运行域与全仓架构全貌](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/assets/runtime-architecture-panorama.html) · [公理机器全貌](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/docs/assets/axiom-machine-panorama.html) · [`CHANGELOG.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CHANGELOG.md)
 - **学术引用与合规治理**：Concept DOI [10.5281/zenodo.24293507](https://doi.org/10.5281/zenodo.24293507) · [`CITATION.cff`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CITATION.cff) · [`LEGAL.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/LEGAL.md) · [`SECURITY.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/SECURITY.md) · [`CONTRIBUTING.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](https://github.com/Xinyu-Li-1997/Antigravity_Codex_ClaudeCode_DeepSeekHarness/blob/main/CODE_OF_CONDUCT.md)
